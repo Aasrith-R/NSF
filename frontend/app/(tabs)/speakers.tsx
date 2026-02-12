@@ -1,17 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
   SafeAreaView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   ScrollView,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Audio } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
+
+import { AccessibleText as Text } from '@/components/accessible-text';
+import { useAccessibilitySettings } from '@/context/accessibility-settings';
 import { AUDIO_BACKEND_URL } from '../../config';
 
 type Speaker = {
@@ -25,6 +29,8 @@ type Speaker = {
 };
 
 export default function SpeakerSeparationScreen() {
+  const router = useRouter();
+  const { highContrast } = useAccessibilitySettings();
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
@@ -150,10 +156,13 @@ export default function SpeakerSeparationScreen() {
         return '?';
     }
   };
+  const heroGradientColors = highContrast
+    ? ['#000000', '#000000']
+    : [isRecording ? '#DC2626' : '#4338CA', '#0F172A'];
 
   if (hasPermission === null) {
     return (
-      <SafeAreaView style={styles.centered}>
+      <SafeAreaView style={[styles.centered, highContrast && styles.centeredContrast]}>
         <StatusBar style="light" />
         <Text style={styles.title}>Requesting microphone access…</Text>
         <ActivityIndicator size="large" color="#4F46E5" style={{ marginTop: 16 }} />
@@ -163,7 +172,7 @@ export default function SpeakerSeparationScreen() {
 
   if (hasPermission === false) {
     return (
-      <SafeAreaView style={styles.centered}>
+      <SafeAreaView style={[styles.centered, highContrast && styles.centeredContrast]}>
         <StatusBar style="light" />
         <Text style={styles.title}>Microphone access is required</Text>
         <Text style={styles.subtitle}>
@@ -175,9 +184,9 @@ export default function SpeakerSeparationScreen() {
 
   if (Platform.OS === 'web') {
     return (
-      <SafeAreaView style={styles.centered}>
+      <SafeAreaView style={[styles.centered, highContrast && styles.centeredContrast]}>
         <StatusBar style="light" />
-        <Text style={styles.title}>Audio recording isn't available on Expo web.</Text>
+        <Text style={styles.title}>Audio recording isn&apos;t available on Expo web.</Text>
         <Text style={[styles.subtitle, { marginTop: 8 }]}>
           Open this project in Expo Go on iOS/Android to use speaker separation.
         </Text>
@@ -186,15 +195,24 @@ export default function SpeakerSeparationScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, highContrast && styles.safeContrast]}>
       <StatusBar style="light" />
 
-      <View style={styles.glowOne} />
-      <View style={styles.glowTwo} />
+      {!highContrast && <View style={styles.glowOne} />}
+      {!highContrast && <View style={styles.glowTwo} />}
 
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.appName}>Speaker Separation</Text>
+          <TouchableOpacity
+            style={[styles.settingsButton, highContrast && styles.settingsButtonContrast]}
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Open accessibility settings"
+            activeOpacity={0.85}
+          >
+            <Ionicons name="settings-sharp" size={18} color={highContrast ? '#FFFFFF' : '#E5E7EB'} />
+          </TouchableOpacity>
+          <Text style={styles.appName}>VisioSense AI</Text>
           <Text style={styles.headerSubtitle}>
             Spatial audio captioning with AI-powered speaker identification
           </Text>
@@ -202,10 +220,10 @@ export default function SpeakerSeparationScreen() {
 
         <View style={styles.heroCard}>
           <LinearGradient
-            colors={[isRecording ? '#DC2626' : '#4338CA', '#0F172A']}
+            colors={heroGradientColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.heroGradient}
+            style={[styles.heroGradient, highContrast && styles.heroGradientContrast]}
           >
             <View style={styles.heroRow}>
               <View>
@@ -243,6 +261,7 @@ export default function SpeakerSeparationScreen() {
           <TouchableOpacity
             style={[
               styles.recordButton,
+              highContrast && styles.recordButtonContrast,
               isRecording && styles.recordButtonActive,
               (isProcessing || !hasPermission) && styles.disabledButton,
             ]}
@@ -261,13 +280,13 @@ export default function SpeakerSeparationScreen() {
         </View>
 
         {error && (
-          <View style={styles.errorCard}>
+          <View style={[styles.errorCard, highContrast && styles.errorCardContrast]}>
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
         {speakers.length > 0 && (
-          <View style={styles.speakersCard}>
+          <View style={[styles.speakersCard, highContrast && styles.cardContrast]}>
             <Text style={styles.sectionLabel}>Detected Speakers</Text>
             <ScrollView style={styles.speakersList} showsVerticalScrollIndicator={false}>
               {speakers.map((speaker) => {
@@ -309,7 +328,7 @@ export default function SpeakerSeparationScreen() {
         )}
 
         {!isRecording && !isProcessing && speakers.length === 0 && (
-          <View style={styles.infoCard}>
+          <View style={[styles.infoCard, highContrast && styles.cardContrast]}>
             <Text style={styles.infoTitle}>How it works</Text>
             <Text style={styles.infoText}>
               • Record audio from multiple speakers{'\n'}
@@ -348,6 +367,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
+  centeredContrast: {
+    backgroundColor: '#000000',
+  },
   glowOne: {
     position: 'absolute',
     width: 260,
@@ -371,6 +393,24 @@ const styles = StyleSheet.create({
   header: {
     marginTop: 8,
     marginBottom: 12,
+    paddingRight: 44,
+  },
+  settingsButton: {
+    position: 'absolute',
+    right: 0,
+    top: 2,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.35)',
+    backgroundColor: 'rgba(15,23,42,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsButtonContrast: {
+    backgroundColor: '#000000',
+    borderColor: '#FFFFFF',
   },
   appName: {
     fontSize: 22,
@@ -390,6 +430,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: 'rgba(148,163,184,0.25)',
+  },
+  heroGradientContrast: {
+    borderColor: '#FFFFFF',
   },
   heroRow: {
     flexDirection: 'row',
@@ -484,6 +527,10 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 6,
   },
+  recordButtonContrast: {
+    borderColor: '#FFFFFF',
+    shadowOpacity: 0,
+  },
   recordButtonActive: {
     backgroundColor: '#DC2626',
     shadowColor: '#DC2626',
@@ -504,6 +551,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(239,68,68,0.3)',
   },
+  errorCardContrast: {
+    borderColor: '#FFFFFF',
+  },
   errorText: {
     fontSize: 14,
     color: '#FCA5A5',
@@ -516,6 +566,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(148,163,184,0.15)',
     backgroundColor: 'rgba(15,23,42,0.8)',
     maxHeight: 400,
+  },
+  cardContrast: {
+    backgroundColor: '#000000',
+    borderColor: '#FFFFFF',
   },
   sectionLabel: {
     fontSize: 12,
@@ -608,5 +662,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#4B5563',
   },
+  safeContrast: {
+    backgroundColor: '#000000',
+  },
 });
-

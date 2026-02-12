@@ -4,14 +4,18 @@ import {
   Platform,
   SafeAreaView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Speech from 'expo-speech';
+
+import { AccessibleText as Text } from '@/components/accessible-text';
+import { useAccessibilitySettings } from '@/context/accessibility-settings';
 import { BACKEND_URL } from '../../config';
 
 type Detection = {
@@ -22,6 +26,8 @@ type Detection = {
 };
 
 export default function DetectionScreen() {
+  const router = useRouter();
+  const { highContrast } = useAccessibilitySettings();
   const [permission, requestPermission] = useCameraPermissions();
   const [isSending, setIsSending] = useState(false);
   const [alertText, setAlertText] = useState('');
@@ -170,10 +176,13 @@ export default function DetectionScreen() {
 
   const nearestDetection = detections[0];
   const hasDetections = detections.length > 0;
+  const heroGradientColors = highContrast
+    ? ['#000000', '#000000']
+    : [isDetecting ? '#4338CA' : '#1D4ED8', '#0F172A'];
 
   if (Platform.OS === 'web') {
     return (
-      <SafeAreaView style={styles.centered}>
+      <SafeAreaView style={[styles.centered, highContrast && styles.centeredContrast]}>
         <StatusBar style="light" />
         <Text style={styles.title}>Camera view isn’t available on Expo web.</Text>
         <Text style={[styles.subtitle, { marginTop: 8 }]}>Open this project in Expo Go on iOS/Android or run it in a simulator to access the camera.</Text>
@@ -183,7 +192,7 @@ export default function DetectionScreen() {
 
   if (!permission) {
     return (
-      <SafeAreaView style={styles.centered}>
+      <SafeAreaView style={[styles.centered, highContrast && styles.centeredContrast]}>
         <StatusBar style="light" />
         <Text style={styles.title}>Requesting camera access…</Text>
         <ActivityIndicator size="large" color="#4F46E5" style={{ marginTop: 16 }} />
@@ -193,7 +202,7 @@ export default function DetectionScreen() {
 
   if (!permission.granted) {
     return (
-      <SafeAreaView style={styles.centered}>
+      <SafeAreaView style={[styles.centered, highContrast && styles.centeredContrast]}>
         <StatusBar style="light" />
         <Text style={styles.title}>Camera access is required</Text>
         <Text style={styles.subtitle}>Enable camera permissions in settings and relaunch the app.</Text>
@@ -202,24 +211,33 @@ export default function DetectionScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, highContrast && styles.safeContrast]}>
       <StatusBar style="light" />
 
-      <View style={styles.glowOne} />
-      <View style={styles.glowTwo} />
+      {!highContrast && <View style={styles.glowOne} />}
+      {!highContrast && <View style={styles.glowTwo} />}
 
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.appName}>NSF Vision Assistant</Text>
+          <TouchableOpacity
+            style={[styles.settingsButton, highContrast && styles.settingsButtonContrast]}
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Open accessibility settings"
+            activeOpacity={0.85}
+          >
+            <Ionicons name="settings-sharp" size={18} color={highContrast ? '#FFFFFF' : '#E5E7EB'} />
+          </TouchableOpacity>
+          <Text style={styles.appName}>VisioSense AI</Text>
           <Text style={styles.headerSubtitle}>Guided mobility with contextual awareness</Text>
         </View>
 
         <View style={styles.heroCard}>
           <LinearGradient
-            colors={[isDetecting ? '#4338CA' : '#1D4ED8', '#0F172A']}
+            colors={heroGradientColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.heroGradient}
+            style={[styles.heroGradient, highContrast && styles.heroGradientContrast]}
           >
             <View style={styles.heroRow}>
               <View>
@@ -283,7 +301,7 @@ export default function DetectionScreen() {
           </CameraView>
         </View>
 
-        <View style={styles.infoCard}>
+        <View style={[styles.infoCard, highContrast && styles.cardContrast]}>
           {isDetecting && (
             <View style={styles.detectionBadge}>
               <View style={[styles.detectionDot, isSending && styles.detectionDotActive]} />
@@ -312,7 +330,7 @@ export default function DetectionScreen() {
         </View>
 
         {hasDetections && (
-          <View style={styles.detectionsCard}>
+          <View style={[styles.detectionsCard, highContrast && styles.cardContrast]}>
             <Text style={styles.sectionLabel}>Objects nearby</Text>
             {detections.slice(0, 3).map((item) => {
               const { backgroundColor, color } = getRiskColors(item.risk);
@@ -335,7 +353,11 @@ export default function DetectionScreen() {
 
         <View style={styles.controlsRow}>
           <TouchableOpacity
-            style={[styles.secondaryButton, isSending && styles.disabledButton]}
+            style={[
+              styles.secondaryButton,
+              highContrast && styles.secondaryButtonContrast,
+              isSending && styles.disabledButton,
+            ]}
             onPress={toggleCameraType}
             disabled={isSending}
           >
@@ -345,7 +367,11 @@ export default function DetectionScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.primaryButton, isDetecting && styles.primaryButtonActive]}
+            style={[
+              styles.primaryButton,
+              highContrast && styles.primaryButtonContrast,
+              isDetecting && styles.primaryButtonActive,
+            ]}
             onPress={handleToggleDetection}
             disabled={isSending && !isDetecting}
             activeOpacity={0.85}
@@ -384,6 +410,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
+  centeredContrast: {
+    backgroundColor: '#000000',
+  },
   glowOne: {
     position: 'absolute',
     width: 260,
@@ -407,6 +436,24 @@ const styles = StyleSheet.create({
   header: {
     marginTop: 8,
     marginBottom: 12,
+    paddingRight: 44,
+  },
+  settingsButton: {
+    position: 'absolute',
+    right: 0,
+    top: 2,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.35)',
+    backgroundColor: 'rgba(15,23,42,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsButtonContrast: {
+    backgroundColor: '#000000',
+    borderColor: '#FFFFFF',
   },
   appName: {
     fontSize: 22,
@@ -426,6 +473,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: 'rgba(148,163,184,0.25)',
+  },
+  heroGradientContrast: {
+    borderColor: '#FFFFFF',
   },
   heroRow: {
     flexDirection: 'row',
@@ -583,6 +633,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(17,24,39,0.8)',
   },
+  cardContrast: {
+    backgroundColor: '#000000',
+    borderColor: '#FFFFFF',
+  },
   detectionBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -690,6 +744,10 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 6,
   },
+  primaryButtonContrast: {
+    borderColor: '#FFFFFF',
+    shadowOpacity: 0,
+  },
   primaryButtonActive: {
     backgroundColor: '#7C3AED',
   },
@@ -708,6 +766,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  secondaryButtonContrast: {
+    borderColor: '#FFFFFF',
+  },
   secondaryButtonText: {
     color: '#E5E7EB',
     fontSize: 14,
@@ -715,6 +776,9 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.6,
+  },
+  safeContrast: {
+    backgroundColor: '#000000',
   },
   footer: {
     marginTop: 16,
