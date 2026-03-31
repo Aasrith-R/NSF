@@ -50,13 +50,13 @@ export default function DetectionScreen() {
     }
   }, [permission?.granted, isDetecting]);
 
-  const speakAlert = (text: string) => {
+  const speakAlert = (text: string, urgent?: boolean) => {
     if (!text) return;
     Speech.stop();
     Speech.speak(text, {
       language: 'en-US',
-      rate: 1.0,
-      pitch: 1.0,
+      rate: urgent ? 1.15 : 1.0,
+      pitch: urgent ? 1.05 : 1.0,
     });
   };
 
@@ -105,7 +105,8 @@ export default function DetectionScreen() {
 
       const newAlert = json.alert_text ?? '';
       setAlertText(newAlert);
-      speakAlert(newAlert);
+      const hasDanger = parsedDetections.some((d: Detection) => d.risk === 'danger');
+      speakAlert(newAlert, hasDanger);
     } catch (err) {
       console.error(err);
       setError((err as Error)?.message ?? 'Unable to contact backend.');
@@ -229,7 +230,7 @@ export default function DetectionScreen() {
             <Ionicons name="settings-sharp" size={18} color={highContrast ? '#FFFFFF' : '#E5E7EB'} />
           </TouchableOpacity>
           <Text style={styles.appName}>VisioSense AI</Text>
-          <Text style={styles.headerSubtitle}>Guided mobility with contextual awareness</Text>
+          <Text style={styles.headerSubtitle}>Real-time navigation guidance</Text>
         </View>
 
         <View style={styles.heroCard}>
@@ -256,9 +257,9 @@ export default function DetectionScreen() {
 
             <View style={styles.heroStatsRow}>
               <View style={styles.heroStatItem}>
-                <Text style={styles.heroStatLabel}>Nearest object</Text>
+                <Text style={styles.heroStatLabel}>Nearest obstacle</Text>
                 <Text style={styles.heroStatValue}>
-                  {nearestDetection ? `${nearestDetection.distance.toFixed(1)} m` : '—'}
+                  {nearestDetection ? `${(nearestDetection.distance * 3.28).toFixed(0)} ft` : '—'}
                 </Text>
               </View>
               <View style={styles.heroStatItem}>
@@ -268,9 +269,15 @@ export default function DetectionScreen() {
                 </Text>
               </View>
               <View style={styles.heroStatItem}>
-                <Text style={styles.heroStatLabel}>Risk level</Text>
+                <Text style={styles.heroStatLabel}>Action</Text>
                 <Text style={styles.heroStatValue}>
-                  {nearestDetection ? nearestDetection.risk : '—'}
+                  {nearestDetection
+                    ? nearestDetection.risk === 'danger'
+                      ? 'Stop'
+                      : nearestDetection.risk === 'caution'
+                        ? 'Slow down'
+                        : 'Clear'
+                    : '—'}
                 </Text>
               </View>
             </View>
@@ -319,12 +326,12 @@ export default function DetectionScreen() {
             <Text style={styles.errorText}>{error}</Text>
           ) : alertText ? (
             <>
-              <Text style={styles.sectionLabel}>Latest guidance</Text>
+              <Text style={styles.sectionLabel}>Navigation guidance</Text>
               <Text style={styles.alertText}>{alertText}</Text>
             </>
           ) : (
             <Text style={styles.placeholderText}>
-              No alerts yet. Point your camera and tap Start detection to hear guidance.
+              No navigation guidance yet. Point your camera and tap Start to receive turn-by-turn directions.
             </Text>
           )}
         </View>
@@ -339,7 +346,7 @@ export default function DetectionScreen() {
                   <View>
                     <Text style={styles.detectionLabel}>{item.label}</Text>
                     <Text style={styles.detectionSubText}>
-                      {item.direction} • {item.distance.toFixed(1)} m
+                      {item.direction} • {(item.distance * 3.28).toFixed(0)} ft (~{Math.max(1, Math.round(item.distance / 0.75))} steps)
                     </Text>
                   </View>
                   <View style={[styles.riskBadge, { backgroundColor }]}>

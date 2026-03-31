@@ -29,11 +29,16 @@ yolo_model = YOLO("yolov8n.pt")
 def get_direction(bbox, width):
     x1, _, x2, _ = bbox
     mid = (x1 + x2) / 2
-    if mid < width * 0.33:
-        return "left"
-    elif mid > width * 0.66:
-        return "right"
-    return "center"
+    ratio = mid / width
+    if ratio < 0.2:
+        return "far left"
+    elif ratio < 0.4:
+        return "slightly left"
+    elif ratio > 0.8:
+        return "far right"
+    elif ratio > 0.6:
+        return "slightly right"
+    return "directly ahead"
 
 def estimate_distance_from_bbox(bbox, frame_height):
     x1, y1, x2, y2 = bbox
@@ -42,18 +47,47 @@ def estimate_distance_from_bbox(bbox, frame_height):
     distance = max(0.2, 3 * (1 - relative_height))
     return round(distance, 2)
 
+def distance_to_steps(meters):
+    """Convert meters to approximate walking steps (avg step ~0.75m)."""
+    return max(1, round(meters / 0.75))
+
+def distance_to_feet(meters):
+    """Convert meters to feet."""
+    return round(meters * 3.28, 1)
+
 async def query_gemini(detected_objects):
     prompt = (
-        "You are assisting a blind person by describing objects from their camera. "
-        "List objects with distances, risk levels, and directions. Provide a short warning."
-        "\n\nDetected objects:\n"
+        "You are a real-time navigation assistant for a blind person. "
+        "Your job is to give short, actionable MOVEMENT INSTRUCTIONS — not just object labels.\n\n"
+        "RULES:\n"
+        "- Lead with the safest action: where to move, which direction to turn, or whether to stop.\n"
+        "- Use intuitive units: steps (1 step ≈ 2.5 feet) and clock directions when helpful.\n"
+        "- Mention obstacles only in terms of how to AVOID them.\n"
+        "- If the path ahead is clear, say so with the clear distance.\n"
+        "- For approaching people, indicate their direction of movement.\n"
+        "- Be concise: 1–2 sentences max. Speak as if guiding someone in real time.\n\n"
+        "GOOD examples:\n"
+        '- "Move slightly right, path clear for 6 feet."\n'
+        '- "Stop. Chair directly ahead, 2 steps away. Step left to go around."\n'
+        '- "Door on your left, reachable in 3 steps."\n'
+        '- "Person approaching from your right."\n'
+        '- "Path is clear ahead for about 10 feet."\n\n'
+        "BAD examples (do NOT say these):\n"
+        '- "Chair ahead" (just a label, no action)\n'
+        '- "I see a person and a table" (description, not navigation)\n\n'
+        "Detected objects:\n"
     )
     for obj in detected_objects:
+        steps = distance_to_steps(obj['distance'])
+        feet = distance_to_feet(obj['distance'])
         prompt += (
-            f"- {obj['label']} at {obj['distance']}m, "
-            f"risk: {obj['risk']}, direction: {obj['direction']}\n"
+            f"- {obj['label']}: {obj['direction']}, ~{feet} ft away (~{steps} steps), "
+            f"risk: {obj['risk']}\n"
         )
-    prompt += "\nRespond in 1–2 short sentences, with urgent risks first."
+
+    if not detected_objects:
+        prompt += "- No objects detected.\n"
+    prompt += "\nGive a navigation instruction now:"
     
     if not GEMINI_API_KEY:
         return "API key not configured. Please set GEMINI_API_KEY in your .env file."
