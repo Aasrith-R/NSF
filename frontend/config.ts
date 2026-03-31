@@ -1,15 +1,55 @@
+import Constants from 'expo-constants';
+
 // Backend configuration
-// Update the IP address and port here when your backend server changes
-const BACKEND_BASE = 'http://10.0.0.230:8001';
+//
+// IMPORTANT:
+// - When running on a physical phone, `http://localhost:8001` points at the phone, not your computer.
+// - If you don't set `EXPO_PUBLIC_BACKEND_URL`, we try to infer your dev machine's IP from the Expo dev server
+//   (so QR scans "just work" on LAN).
+//
+// You can always override with `frontend/.env`:
+//   ngrok:    EXPO_PUBLIC_BACKEND_URL=https://your-subdomain.ngrok-free.app
+//   local:    EXPO_PUBLIC_BACKEND_URL=http://192.168.1.100:8001
+//   deployed: EXPO_PUBLIC_BACKEND_URL=https://your-server.com
+
+function looksLikeLocalhost(url: string) {
+  return /\/\/(localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(url);
+}
+
+function extractHost(hostUri: string) {
+  const withoutScheme = hostUri.replace(/^[a-z]+:\/\//i, '');
+  const hostPort = withoutScheme.split('/')[0] ?? '';
+  const host = hostPort.split(':')[0] ?? '';
+  return host.trim();
+}
+
+function inferBackendBaseFromExpoDevServer(): string | null {
+  // Expo Go commonly provides one of these (varies by SDK / runtime).
+  const hostUri =
+    (Constants.expoConfig as { hostUri?: string } | undefined)?.hostUri ??
+    // Legacy field (still present in some runtimes).
+    (Constants as unknown as { manifest?: { debuggerHost?: string } }).manifest?.debuggerHost ??
+    // Newer manifest format (best-effort).
+    (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } }).manifest2?.extra
+      ?.expoGo?.debuggerHost;
+
+  if (!hostUri) return null;
+
+  const host = extractHost(hostUri);
+  if (!host || host.toLowerCase() === 'localhost') return null;
+
+  return `http://${host}:8001`;
+}
+
+const envBackendBase = process.env.EXPO_PUBLIC_BACKEND_URL?.trim();
+const inferredBackendBase = inferBackendBaseFromExpoDevServer();
+
+const BACKEND_BASE =
+  envBackendBase && !looksLikeLocalhost(envBackendBase)
+    ? envBackendBase
+    : inferredBackendBase ?? envBackendBase ?? 'http://localhost:8001';
 
 export const BACKEND_URL = `${BACKEND_BASE}/detect/`;
 export const NAV_DETECT_URL = `${BACKEND_BASE}/detect-navigate/`;
 export const AUDIO_BACKEND_URL = `${BACKEND_BASE}/process-audio/`;
-
-// Alternative: You can also set it via environment variables
-// For example, if using expo-constants:
-// import Constants from 'expo-constants';
-// const base = Constants.expoConfig?.extra?.backendUrl || 'http://10.0.0.230:8001';
-// export const BACKEND_URL = `${base}/detect/`;
-// export const AUDIO_BACKEND_URL = `${base}/process-audio/`;
 
