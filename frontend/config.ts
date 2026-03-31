@@ -3,6 +3,7 @@
 const BACKEND_BASE = 'http://10.0.0.230:8001';
 
 export const BACKEND_URL = `${BACKEND_BASE}/detect/`;
+export const NAV_DETECT_URL = `${BACKEND_BASE}/detect-navigate/`;
 export const AUDIO_BACKEND_URL = `${BACKEND_BASE}/process-audio/`;
 
 // Alternative: You can also set it via environment variables
